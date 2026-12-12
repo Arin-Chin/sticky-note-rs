@@ -3,6 +3,17 @@ import { writable, get } from 'svelte/store';
 import type { AppData, Note, Settings } from './types';
 import { hexToRgba } from './types';
 
+/** Tauri 的 reject 值可能是字符串，也可能是结构化对象；统一转成可读文本 */
+export function errText(e: unknown): string {
+  if (typeof e === 'string') return e;
+  if (e instanceof Error) return e.message;
+  try {
+    return JSON.stringify(e);
+  } catch {
+    return String(e);
+  }
+}
+
 export const data = writable<AppData | null>(null);
 export const toast = writable<string>('');
 
@@ -19,7 +30,7 @@ export async function load() {
     data.set(d);
     applyTheme(d.settings);
   } catch (e) {
-    showToast(String(e));
+    showToast(errText(e));
   }
 }
 
@@ -39,7 +50,7 @@ async function run<T>(cmd: string, args?: Record<string, unknown>): Promise<AppD
     data.set(d);
     return d;
   } catch (e) {
-    showToast(String(e));
+    showToast(errText(e));
     return null;
   }
 }
@@ -60,25 +71,25 @@ export const actions = {
   },
 
   async setAlwaysOnTop(on: boolean) {
-    await invoke('set_always_on_top', { on }).catch((e) => showToast(String(e)));
+    await invoke('set_always_on_top', { on }).catch((e) => showToast(errText(e)));
     await actions.saveSettings({ alwaysOnTop: on });
     return on;
   },
 
   async setLocked(locked: boolean) {
-    await invoke('set_locked', { locked }).catch((e) => showToast(String(e)));
+    await invoke('set_locked', { locked }).catch((e) => showToast(errText(e)));
     await actions.saveSettings({ locked });
     return locked;
   },
 
-  hide: () => invoke('hide_window').catch((e) => showToast(String(e))),
+  hide: () => invoke('hide_window').catch((e) => showToast(errText(e))),
 
   async exportExcel() {
     try {
       const path = await invoke<string>('export_excel');
       showToast(`已导出：${path}`);
     } catch (e) {
-      showToast(String(e));
+      showToast(errText(e));
     }
   }
 };

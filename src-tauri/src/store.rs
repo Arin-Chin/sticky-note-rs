@@ -14,6 +14,11 @@ impl Store {
         Self { path: dir.join("data.json") }
     }
 
+    /// 数据文件是否已存在（用于区分首次启动）
+    pub fn exists(&self) -> bool {
+        self.path.exists()
+    }
+
     pub fn load(&self) -> AppData {
         let raw = match fs::read_to_string(&self.path) {
             Ok(s) => s,

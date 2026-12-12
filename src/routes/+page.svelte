@@ -5,7 +5,7 @@
   import NoteItem from '$lib/components/NoteItem.svelte';
   import HistoryModal from '$lib/components/HistoryModal.svelte';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
-  import { data, actions, load, sorted, toast, showToast, applyTheme } from '$lib/store';
+  import { data, actions, load, sorted, toast, showToast, applyTheme, errText } from '$lib/store';
   import type { Note, Settings } from '$lib/types';
 
   type Tab = 'todo' | 'done';
@@ -95,7 +95,7 @@
       await (on ? enable() : disable());
       await actions.saveSettings({ autoLaunch: on });
     } catch (e) {
-      showToast(String(e));
+      showToast(errText(e));
     }
   }
 </script>
@@ -197,8 +197,8 @@
     </button>
   {/if}
 
-  {#if toast}
-    <div class="toast" role="status">{toast}</div>
+  {#if $toast}
+    <div class="toast" role="status">{$toast}</div>
   {/if}
 </div>
 
