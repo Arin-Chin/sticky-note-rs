@@ -10,6 +10,7 @@ use crate::store::{push_history, reorder, Store};
 pub struct AppState {
     pub data: Mutex<AppData>,
     pub store: Store,
+    pub locked: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 fn now_ms() -> u64 {
@@ -127,9 +128,19 @@ pub fn set_always_on_top(window: WebviewWindow, on: bool) -> Result<bool, String
 }
 
 #[tauri::command]
-pub fn set_locked(window: WebviewWindow, locked: bool) -> Result<bool, String> {
-    // 锁定 = 鼠标穿透，点击直接落到桌面/下层窗口
-    window.set_ignore_cursor_events(locked).map_err(|e| e.to_string())?;
+pub fn set_locked(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    locked: bool,
+) -> Result<bool, String> {
+    use std::sync::atomic::Ordering;
+    state.locked.store(locked, Ordering::Relaxed);
+    if locked {
+        // 锁定后整体穿透，但顶部工具条可点，图标本身就能解回来
+        crate::lock_watch::spawn_lock_watcher(window, state.locked.clone());
+    } else {
+        window.set_ignore_cursor_events(false).map_err(|e| e.to_string())?;
+    }
     Ok(locked)
 }
 
@@ -152,3 +163,4 @@ pub fn export_excel(state: State<'_, AppState>, app: AppHandle) -> Result<String
     std::fs::write(&path, bytes).map_err(|e| format!("写入 Excel 失败: {e}"))?;
     Ok(path.to_string_lossy().to_string())
 }
+

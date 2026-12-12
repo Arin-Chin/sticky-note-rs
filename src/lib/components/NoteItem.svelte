@@ -105,11 +105,9 @@
   </div>
 
   <div class="tools">
-    {#if note.history.length}
-      <button class="tbtn" title="修改历史（{note.history.length}）" aria-label="修改历史" onclick={() => onhistory(note)}>
-        <Icon name="clock" size={14} />
-      </button>
-    {/if}
+    <button class="tbtn" title="详情与修改历史" aria-label="详情与修改历史" onclick={() => onhistory(note)}>
+      <Icon name="clock" size={14} />
+    </button>
     <button class="tbtn del" title="删除" aria-label="删除" onclick={() => ondelete(note.id)}>
       <Icon name="trash" size={14} />
     </button>

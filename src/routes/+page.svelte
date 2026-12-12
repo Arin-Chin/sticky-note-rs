@@ -3,7 +3,8 @@
   import { listen } from '@tauri-apps/api/event';
   import Icon from '$lib/components/Icon.svelte';
   import NoteItem from '$lib/components/NoteItem.svelte';
-  import HistoryModal from '$lib/components/HistoryModal.svelte';
+  import NoteDetail from '$lib/components/NoteDetail.svelte';
+  import GuideModal from '$lib/components/GuideModal.svelte';
   import SettingsPanel from '$lib/components/SettingsPanel.svelte';
   import { data, actions, load, sorted, toast, showToast, applyTheme, errText } from '$lib/store';
   import type { Note, Settings } from '$lib/types';
@@ -17,6 +18,8 @@
   let addText = $state('');
   let addInput = $state<HTMLTextAreaElement | null>(null);
   let dragId = $state<string | null>(null);
+  let showGuide = $state(false);
+  let version = $state('0.1.0');
 
   const notes = $derived(sorted($data?.notes ?? []));
   const todo = $derived(notes.filter((n) => !n.done));
@@ -25,12 +28,36 @@
 
   onMount(async () => {
     await load();
+
+    try {
+      const { getVersion } = await import('@tauri-apps/api/app');
+      version = await getVersion();
+    } catch {
+      /* 取不到就显示默认值 */
+    }
     // 托盘「解锁窗口」同步回前端状态
     await listen<boolean>('lock-changed', async (e) => {
       await actions.saveSettings({ locked: e.payload === false ? false : true });
       if ($data) applyTheme($data.settings);
     });
   });
+
+  /** 无边框窗口拖拽：在工具条空白处按下时交给系统拖动窗口 */
+  async function startDrag(e: MouseEvent) {
+    if (e.button !== 0) return;
+    // 只在工具条空白处拖拽；点按钮时不能进入系统拖拽循环，否则 click 会被吞掉
+    const path = e.composedPath() as Element[];
+    const onControl = path.some(
+      (n) => n instanceof Element && (n.tagName === 'BUTTON' || n.tagName === 'INPUT' || n.tagName === 'TEXTAREA' || n.tagName === 'A')
+    );
+    if (onControl) return;
+    try {
+      const { getCurrentWindow } = await import('@tauri-apps/api/window');
+      await getCurrentWindow().startDragging();
+    } catch (err) {
+      showToast(errText(err));
+    }
+  }
 
   function startAdd() {
     adding = true;
@@ -81,7 +108,7 @@
     if (!$data) return;
     // 锁定后鼠标穿透，只能从托盘「解锁窗口」恢复
     await actions.setLocked(!$data.settings.locked);
-    showToast('已锁定：从托盘右键「解锁窗口」恢复');
+    showToast('已锁定：只有顶部工具条可点，再点一次锁图标解锁');
   }
 
   async function exportExcel() {
@@ -105,7 +132,7 @@
 </svelte:head>
 
 <div class="app">
-  <nav class="bar" data-tauri-drag-region>
+  <nav class="bar">
     <div class="tabs" role="tablist">
       <button
         class="tab"
@@ -125,6 +152,8 @@
       </button>
     </div>
 
+    <div class="spacer" onmousedown={startDrag} role="presentation"></div>
+
     <div class="tools">
       <button class="tbtn" title="隐藏到托盘" aria-label="隐藏到托盘" onclick={() => actions.hide()}>
         <Icon name="hide" size={16} />
@@ -132,7 +161,7 @@
       <button
         class="tbtn"
         class:active={$data?.settings.locked}
-        title={$data?.settings.locked ? '已锁定（从托盘解锁）' : '锁定（鼠标穿透）'}
+        title={$data?.settings.locked ? '已锁定（点图标解锁）' : '锁定（鼠标穿透）'}
         aria-label="锁定"
         onclick={toggleLock}>
         <Icon name={$data?.settings.locked ? 'lock' : 'unlock'} size={16} />
@@ -207,12 +236,20 @@
     settings={$data.settings}
     onsave={(patch: Partial<Settings>) => actions.saveSettings(patch)}
     onexport={exportExcel}
+    onguide={() => {
+      showSettings = false;
+      showGuide = true;
+    }}
     onautolaunch={toggleAutoLaunch}
     onclose={() => (showSettings = false)} />
 {/if}
 
+{#if showGuide}
+  <GuideModal {version} onclose={() => (showGuide = false)} />
+{/if}
+
 {#if historyNote}
-  <HistoryModal note={historyNote} onclose={() => (historyNote = null)} />
+  <NoteDetail note={historyNote} onclose={() => (historyNote = null)} />
 {/if}
 
 <style>
@@ -288,6 +325,12 @@
     font-size: 10px;
     opacity: 0.7;
     font-variant-numeric: tabular-nums;
+  }
+  .spacer {
+    flex: 1;
+    align-self: stretch;
+    min-width: 0;
+    cursor: default;
   }
   .tools {
     display: flex;

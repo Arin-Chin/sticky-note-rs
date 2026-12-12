@@ -1,4 +1,21 @@
+/// 窗口所在显示器的缩放（current_monitor 在窗口未显示时可能给 1.0，这里直接问系统）
+fn window_scale(win: &tauri::WebviewWindow) -> f64 {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
+        if let Ok(h) = win.hwnd() {
+            // SAFETY: hwnd 由 Tauri 提供且窗口存活
+            let dpi = unsafe { GetDpiForWindow(h.0 as _) };
+            if dpi > 0 {
+                return dpi as f64 / 96.0;
+            }
+        }
+    }
+    win.scale_factor().unwrap_or(1.0)
+}
+
 mod commands;
+mod lock_watch;
 mod export;
 mod model;
 mod store;
@@ -28,17 +45,28 @@ pub fn run() {
             data.settings.locked = false;
 
             if let Some(win) = app.get_webview_window("main") {
-                // 配置里的 width/height 在 125% 缩放下会按物理像素建窗，导致 WebView 视口被裁；
-                // 这里统一用逻辑像素重设一次，保证 CSS 尺寸与屏幕缩放无关。
+                // 配置里的 width/height 会按物理像素建窗，而 WebView 按显示器缩放渲染，
+                // 结果是可见内容与可点击区域错位。这里用显示器 DPI 显式换算成物理像素。
                 let w = data.settings.window.clone();
-                let _ = win.set_size(tauri::LogicalSize::new(w.width as f64, w.height as f64));
+                let scale = window_scale(&win);
+                let _ = win.set_size(tauri::PhysicalSize::new(
+                    (w.width as f64 * scale).round() as u32,
+                    (w.height as f64 * scale).round() as u32,
+                ));
                 if !first_run {
-                    let _ = win.set_position(tauri::LogicalPosition::new(w.x as f64, w.y as f64));
+                    let _ = win.set_position(tauri::PhysicalPosition::new(
+                        (w.x as f64 * scale).round() as i32,
+                        (w.y as f64 * scale).round() as i32,
+                    ));
                 }
                 let _ = win.set_always_on_top(data.settings.always_on_top);
             }
 
-            app.manage(AppState { data: std::sync::Mutex::new(data), store });
+            app.manage(AppState {
+                data: std::sync::Mutex::new(data),
+                store,
+                locked: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            });
             tray::setup(app.handle())?;
             Ok(())
         })

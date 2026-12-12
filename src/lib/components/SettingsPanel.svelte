@@ -8,15 +8,20 @@
     settings,
     onsave,
     onexport,
+    onguide,
     onautolaunch,
     onclose
   }: {
     settings: Settings;
     onsave: (patch: Partial<Settings>) => void;
     onexport: () => void;
+    onguide: () => void;
     onautolaunch: (on: boolean) => void;
     onclose: () => void;
   } = $props();
+  function onGuideClick() {
+    onguide();
+  }
 </script>
 
 <button
@@ -76,6 +81,9 @@
 
       <button class="menu-item" onclick={onexport}>
         <Icon name="download" size={16} /><span>导出到 Excel</span>
+      </button>
+      <button class="menu-item" onclick={onGuideClick}>
+        <Icon name="book" size={16} /><span>使用指南</span>
       </button>
       <button class="menu-item" onclick={() => onautolaunch(!settings.autoLaunch)}>
         <Icon name="power" size={16} /><span>开机自启：{settings.autoLaunch ? '已开启' : '已关闭'}</span>
