@@ -88,10 +88,6 @@
       <button class="menu-item" onclick={() => onautolaunch(!settings.autoLaunch)}>
         <Icon name="power" size={16} /><span>开机自启：{settings.autoLaunch ? '已开启' : '已关闭'}</span>
       </button>
-      <div class="about">
-        <p>sticky note · Tauri + Svelte</p>
-        <p class="dim">数据保存在 %APPDATA%\sticky-note\data.json</p>
-      </div>
     </div>
   </div>
 
@@ -224,16 +220,5 @@
   .menu-item:hover {
     background: rgba(150, 150, 150, 0.18);
     color: var(--sn-fg);
-  }
-  .about {
-    margin-top: 14px;
-    font-size: 11px;
-    color: var(--sn-dim);
-  }
-  .about p {
-    margin: 2px 0;
-  }
-  .dim {
-    opacity: 0.65;
   }
 </style>

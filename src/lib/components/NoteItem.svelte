@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Note } from '../types';
   import { fmtTime } from '../types';
+  import { tick } from 'svelte';
   import Icon from './Icon.svelte';
 
   let {
@@ -27,14 +28,14 @@
   let draft = $state('');
   let focused = $state<HTMLTextAreaElement | null>(null);
 
-  function beginEdit() {
+  async function beginEdit() {
     draft = note.content;
     editing = true;
-    queueMicrotask(() => {
-      focused?.focus();
-      focused?.setSelectionRange(draft.length, draft.length);
-      autoGrow();
-    });
+    // 等 DOM 更新后再聚焦，否则 bind:this 还是 null，键盘输入收不到
+    await tick();
+    focused?.focus();
+    focused?.setSelectionRange(draft.length, draft.length);
+    autoGrow();
   }
 
   function autoGrow() {
@@ -84,6 +85,8 @@
         oninput={autoGrow}
         onblur={commit}
         onkeydown={(e) => {
+          // 输入法组词时的 Enter/Esc 属于选词，不能当作保存/取消
+          if (e.isComposing || (e as KeyboardEvent).keyCode === 229) return;
           if (e.key === 'Escape') {
             e.preventDefault();
             cancel();
@@ -98,7 +101,7 @@
         style="-webkit-line-clamp:var(--sn-lines,3)"
         role="button"
         tabindex="0"
-        ondblclick={beginEdit}
+        onclick={beginEdit}
         onkeydown={(e) => e.key === 'Enter' && beginEdit()}>{note.content || '（空便签）'}</div
       >
     {/if}

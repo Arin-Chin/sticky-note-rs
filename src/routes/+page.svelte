@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
   import Icon from '$lib/components/Icon.svelte';
   import NoteItem from '$lib/components/NoteItem.svelte';
@@ -42,15 +42,17 @@
     });
   });
 
-  /** 无边框窗口拖拽：在工具条空白处按下时交给系统拖动窗口 */
+  /** 无边框窗口拖拽：除控件与便签行外，按住窗口任意处即可拖动 */
   async function startDrag(e: MouseEvent) {
     if (e.button !== 0) return;
-    // 只在工具条空白处拖拽；点按钮时不能进入系统拖拽循环，否则 click 会被吞掉
     const path = e.composedPath() as Element[];
-    const onControl = path.some(
-      (n) => n instanceof Element && (n.tagName === 'BUTTON' || n.tagName === 'INPUT' || n.tagName === 'TEXTAREA' || n.tagName === 'A')
-    );
-    if (onControl) return;
+    const blocked = path.some((n) => {
+      if (!(n instanceof Element)) return false;
+      if (['BUTTON', 'INPUT', 'TEXTAREA', 'A', 'SVG', 'PATH'].includes(n.tagName)) return true;
+      // 便签行内部保留给 HTML5 拖拽排序
+      return n.classList.contains('item');
+    });
+    if (blocked) return;
     try {
       const { getCurrentWindow } = await import('@tauri-apps/api/window');
       await getCurrentWindow().startDragging();
@@ -59,10 +61,12 @@
     }
   }
 
-  function startAdd() {
+  async function startAdd() {
     adding = true;
     addText = '';
-    queueMicrotask(() => addInput?.focus());
+    // 等 textarea 真正挂载后再聚焦
+    await tick();
+    addInput?.focus();
   }
 
   async function submitAdd() {
@@ -131,7 +135,7 @@
   <title>sticky note</title>
 </svelte:head>
 
-<div class="app">
+<div class="app" onmousedown={startDrag} role="presentation">
   <nav class="bar">
     <div class="tabs" role="tablist">
       <button
@@ -152,7 +156,7 @@
       </button>
     </div>
 
-    <div class="spacer" onmousedown={startDrag} role="presentation"></div>
+    <div class="spacer"></div>
 
     <div class="tools">
       <button class="tbtn" title="隐藏到托盘" aria-label="隐藏到托盘" onclick={() => actions.hide()}>
@@ -209,6 +213,8 @@
         rows="2"
         onblur={submitAdd}
         onkeydown={(e) => {
+          // 输入法组词中（keyCode 229）不提交
+          if (e.isComposing || e.keyCode === 229) return;
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             submitAdd();
