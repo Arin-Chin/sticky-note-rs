@@ -1,8 +1,8 @@
 [package]
 name = "sticky-note-rs"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
+description = "轻量便签（Tauri 重写）"
+authors = ["Arin-Chin"]
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -18,10 +18,12 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-opener = "2"
+tauri-plugin-autostart = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+rust_xlsxwriter = "0.79"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
